@@ -35,7 +35,6 @@ require_trusted_path /etc/open77-ddos/config.json
 require_trusted_path /etc/systemd/system/open77-ddos.service
 require_trusted_path /etc/modules-load.d/open77-ddos.conf
 require_trusted_path /var/lib/open77-ddos
-require_trusted_path /var/log/open77-ddos
 if [ -d "$APP_DIR" ] && [ -n "$(find "$APP_DIR" -xdev \( -type l -o ! -user root -o -perm /022 \) -print -quit)" ]; then
   echo "refusing unsafe files in $APP_DIR" >&2
   exit 1

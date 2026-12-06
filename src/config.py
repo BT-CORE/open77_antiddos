@@ -25,7 +25,7 @@ if IS_WINDOWS:
 else:
     DEFAULT_CONFIG_PATH = "/etc/open77-ddos/config.json"
     _STATE_FILE = "/var/lib/open77-ddos/state.json"
-    _BAN_LOG_FILE = "/var/log/open77-ddos/bans.jsonl"
+    _BAN_LOG_FILE = "/var/lib/open77-ddos/bans.jsonl"
 MAX_PORTS = 15  # iptables multiport limit
 
 DEFAULTS = {

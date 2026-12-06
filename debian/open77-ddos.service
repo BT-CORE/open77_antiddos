@@ -13,8 +13,6 @@ Restart=on-failure
 RestartSec=2
 StateDirectory=open77-ddos
 StateDirectoryMode=0700
-LogsDirectory=open77-ddos
-LogsDirectoryMode=0700
 UMask=0077
 # Needed for iptables, ss -K and reading the conntrack table.
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW

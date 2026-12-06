@@ -61,9 +61,12 @@ shows up, set it back to `true` and restart.
 journalctl -a -f -u open77-ddos              # live log with the RS77 logo (-a keeps the colours)
 sudo systemctl restart open77-ddos           # apply an edited config.json
 sudo iptables -L OPEN77_DDOS -n --line-numbers   # IPs banned right now
-tail -f /var/log/open77-ddos/bans.jsonl      # history, one JSON line per ban and unban
+sudo tail -f /var/lib/open77-ddos/bans.jsonl # history, one JSON line per ban and unban
 sudo ./uninstall.sh                          # remove the guard
 ```
+
+Earlier builds wrote the audit log under `/var/log/open77-ddos/`. That history
+stays there. New entries use the path shown above unless `BanLogFile` is set.
 
 To unban an IP right away: `sudo iptables -D OPEN77_DDOS -s 203.0.113.7 -j DROP`.
 (It can be banned again if it keeps misbehaving.)
@@ -209,9 +212,13 @@ légitime n'apparaît, remets `true` et redémarre.
 journalctl -a -f -u open77-ddos              # log en direct avec le logo RS77 (-a garde les couleurs)
 sudo systemctl restart open77-ddos           # appliquer un config.json modifié
 sudo iptables -L OPEN77_DDOS -n --line-numbers   # IP bannies à l'instant
-tail -f /var/log/open77-ddos/bans.jsonl      # historique, une ligne JSON par ban et déban
+sudo tail -f /var/lib/open77-ddos/bans.jsonl # historique, une ligne JSON par ban et déban
 sudo ./uninstall.sh                          # retirer le programme
 ```
+
+Les anciennes versions écrivaient le journal d’audit dans `/var/log/open77-ddos/`.
+Cet historique reste disponible. Les nouvelles entrées utilisent le chemin ci-dessus,
+sauf si `BanLogFile` est renseigné.
 
 Pour débannir une IP tout de suite : `sudo iptables -D OPEN77_DDOS -s 203.0.113.7 -j DROP`.
 (Elle peut être rebannie si elle continue ses bêtises.)

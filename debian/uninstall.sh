@@ -24,4 +24,4 @@ else
   rmdir "$APP_DIR/ip" 2>/dev/null || true
   rmdir "$APP_DIR" 2>/dev/null || true
 fi
-echo "Removed. Kept: /etc/open77-ddos (config), /var/lib/open77-ddos (state), /var/log/open77-ddos (logs)."
+echo "Removed. Kept: /etc/open77-ddos (config), /var/lib/open77-ddos (state and audit), and any legacy logs in /var/log/open77-ddos."
