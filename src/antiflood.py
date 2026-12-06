@@ -13,7 +13,8 @@ import sys
 import threading
 
 from banner import print_banner
-from config import ConfigError, load_config
+from config import COUNTRY_DIR, ConfigError, load_config
+from geofilter import CountryFilter, GeoFilterError
 from guard import Guard, setup_audit_log
 from version import __version__
 
@@ -64,7 +65,17 @@ def main() -> int:
         return 1
 
     setup_audit_log(config.ban_log_file)
-    guard = Guard(config, Firewall(config), read_tcp, read_udp_flows)
+    geo = None
+    if config.country_filter:
+        try:
+            geo = CountryFilter.load(COUNTRY_DIR, config.country_filter)
+        except GeoFilterError as exc:
+            LOG.error("Country filter disabled: %s. Flood thresholds remain active.", exc)
+        else:
+            LOG.info("Country filter: %s (%d ranges)", ", ".join(c.upper() for c in geo.countries), geo.range_count())
+            if not config.tcp_ports:
+                LOG.warning("Country filter has no effect until a TCP port is configured")
+    guard = Guard(config, Firewall(config), read_tcp, read_udp_flows, geo=geo)
     try:
         guard.start()
     except FirewallError as exc:

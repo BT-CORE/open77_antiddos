@@ -259,10 +259,10 @@ class GuardTest(unittest.TestCase):
 
 
 class VersionTest(unittest.TestCase):
-    def test_release_is_0_0_1_and_shown_in_the_banner(self):
+    def test_release_is_0_0_2_and_shown_in_the_banner(self):
         from version import __version__
-        self.assertEqual(__version__, "0.0.1")
-        self.assertIn("v0.0.1", render_banner(color=False))
+        self.assertEqual(__version__, "0.0.2")
+        self.assertIn("v0.0.2", render_banner(color=False))
 
 
 class ColorChoiceTest(unittest.TestCase):

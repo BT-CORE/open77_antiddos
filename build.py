@@ -6,6 +6,7 @@ Usage: python build.py            (needs PyInstaller importable by this interpre
 """
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
-DEBIAN_MODULES = ["antiflood.py", "config.py", "tracker.py", "banbook.py", "guard.py", "banner.py", "logo_art.py", "version.py",
+DEBIAN_MODULES = ["antiflood.py", "config.py", "tracker.py", "banbook.py", "guard.py", "banner.py", "logo_art.py", "version.py", "targets.py", "geofilter.py",
                   "net_linux.py", "firewall_linux.py"]
 EXE_NAME = "open77-ddos"
 
@@ -42,6 +43,34 @@ def build_debian() -> None:
     print(f"debian/: {len(DEBIAN_MODULES)} modules refreshed")
 
 
+def copy_ip_ranges() -> None:
+    """Mirror ip/ into debian/ip and windows/ip (the exe reads the folder next to it)."""
+    source = ROOT / "ip"
+    pattern = re.compile(r"[a-z]{2}\.json")
+    files = [path for path in source.iterdir() if pattern.fullmatch(path.name)]
+    if not files:
+        raise ValueError("ip/ must contain country JSON files")
+    if (source / "README.md").exists():
+        files.append(source / "README.md")
+    if any(path.is_symlink() or not path.is_file() for path in files):
+        raise ValueError("ip/ must contain regular country JSON files")
+    names = {path.name for path in files}
+    for platform in ("debian", "windows"):
+        target = ROOT / platform / "ip"
+        if target.is_symlink():
+            raise ValueError(f"refusing linked country directory {target}")
+        target.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target) as staging:
+            for name in sorted(names):
+                temporary = Path(staging) / name
+                shutil.copyfile(source / name, temporary)
+                temporary.replace(target / name)
+        for stale in target.iterdir():
+            if pattern.fullmatch(stale.name) and stale.name not in names and (stale.is_file() or stale.is_symlink()):
+                stale.unlink()
+    print(f"ip/: {len(names)} files mirrored into debian/ip and windows/ip")
+
+
 def build_windows() -> None:
     target = ROOT / "windows"
     target.mkdir(exist_ok=True)
@@ -65,5 +94,6 @@ if __name__ == "__main__":
     parser.add_argument("--skip-exe", action="store_true")
     options = parser.parse_args()
     build_debian()
+    copy_ip_ranges()
     if not options.skip_exe:
         build_windows()

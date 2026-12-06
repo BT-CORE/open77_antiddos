@@ -1,7 +1,5 @@
 {
-  "TcpPorts": [
-    11779
-  ],
+  "TcpPorts": [],
   "UdpPorts": [
     11778
   ],
@@ -22,5 +20,6 @@
     "Enabled": true,
     "PerSecond": 2000,
     "Burst": 4000
-  }
+  },
+  "CountryFilter": ["cn", "id"]
 }

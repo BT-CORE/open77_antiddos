@@ -8,6 +8,8 @@ from ctypes import wintypes
 from dataclasses import dataclass
 from typing import Iterator, Optional
 
+from targets import parse_target
+
 TCP_ESTABLISHED = "ESTABLISHED"
 TCP_SYN_RECV = "SYN_RECV"
 
@@ -18,6 +20,7 @@ MIB_STATE_ESTAB = 5
 MIB_STATE_SYN_RCVD = 4
 MIB_STATE_DELETE_TCB = 12
 ERROR_INSUFFICIENT_BUFFER = 122
+ERROR_NOT_SUPPORTED = 50
 NO_ERROR = 0
 _STATES = {MIB_STATE_ESTAB: TCP_ESTABLISHED, MIB_STATE_SYN_RCVD: TCP_SYN_RECV}
 
@@ -73,9 +76,11 @@ def _fetch_table(family: int) -> Optional[bytes]:
             buffer, ctypes.byref(size), False, family, TCP_TABLE_OWNER_PID_ALL, 0)
         if result == NO_ERROR:
             return buffer.raw
-        if result != ERROR_INSUFFICIENT_BUFFER:
+        if result == ERROR_NOT_SUPPORTED:
             return None
-    return None
+        if result != ERROR_INSUFFICIENT_BUFFER:
+            raise OSError(result, "GetExtendedTcpTable failed")
+    raise OSError(ERROR_INSUFFICIENT_BUFFER, "TCP table changed repeatedly while reading")
 
 
 def _rows(family: int, row_type) -> Iterator:
@@ -102,12 +107,15 @@ def read_udp_flows(ports: frozenset) -> Optional[list]:
     return None
 
 
-def reset_ipv4_connections(ip: str, ports: tuple) -> None:
-    """Force-close established IPv4 connections from `ip` (SetTcpEntry, admin only)."""
+def reset_ipv4_connections(target: str, ports: tuple) -> None:
+    """Force-close established IPv4 connections from an IP or range (SetTcpEntry, admin only)."""
+    network = parse_target(target)
+    if not ports or network.version != 4:
+        return
     for row in _rows(AF_INET, _Row4):
-        if row.state != MIB_STATE_ESTAB or _ip4(row.remote_addr) != ip:
+        if row.state != MIB_STATE_ESTAB or _port(row.local_port) not in ports:
             continue
-        if _port(row.local_port) not in ports:
+        if ipaddress.IPv4Address(_ip4(row.remote_addr)) not in network:
             continue
         victim = _SetRow4(MIB_STATE_DELETE_TCB, row.local_addr, row.local_port,
                           row.remote_addr, row.remote_port)

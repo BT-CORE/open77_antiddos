@@ -3,17 +3,23 @@
 import ipaddress
 import json
 import logging
+import math
 import os
 import sys
 from dataclasses import dataclass
 
+from targets import parse_target
+
 LOG = logging.getLogger("open77-ddos")
 IS_WINDOWS = sys.platform == "win32"
+# Folder holding the program (the exe when frozen): config.json (Windows) and ip/ live here.
+APP_DIR = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+COUNTRY_DIR = os.path.join(os.path.dirname(APP_DIR) if os.path.basename(APP_DIR) == "src"
+                           and not getattr(sys, "frozen", False) else APP_DIR, "ip")
 if IS_WINDOWS:
     _DATA_DIR = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "open77-ddos")
     # config.json sits next to the exe: the same file whether launched by hand or by the task.
-    _APP_DIR = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
-    DEFAULT_CONFIG_PATH = os.path.join(_APP_DIR, "config.json")
+    DEFAULT_CONFIG_PATH = os.path.join(APP_DIR, "config.json")
     _STATE_FILE = os.path.join(_DATA_DIR, "state.json")
     _BAN_LOG_FILE = os.path.join(_DATA_DIR, "bans.jsonl")
 else:
@@ -36,6 +42,7 @@ DEFAULTS = {
     "StrikeResetSeconds": 86400,
     "Allowlist": ["127.0.0.0/8", "::1/128"],
     "UdpRateLimit": {"Enabled": True, "PerSecond": 2000, "Burst": 4000},
+    "CountryFilter": [],
     "StateFile": _STATE_FILE,
     "BanLogFile": _BAN_LOG_FILE,
 }
@@ -62,6 +69,7 @@ class Config:
     udp_rate_enabled: bool
     udp_rate_per_second: int
     udp_rate_burst: int
+    country_filter: tuple
     state_file: str
     ban_log_file: str
 
@@ -85,7 +93,7 @@ def _ports(value, key: str) -> tuple:
 
 
 def _number(value, key: str, minimum: float, integer: bool = False):
-    ok = _is_number(value) and value >= minimum
+    ok = _is_number(value) and minimum <= value <= sys.maxsize and math.isfinite(value)
     if integer:
         ok = ok and isinstance(value, int)
     kind = "an integer" if integer else "a number"
@@ -98,7 +106,9 @@ def _allowlist(value) -> tuple:
     networks = []
     for entry in value:
         try:
-            networks.append(ipaddress.ip_network(entry, strict=False))
+            if not isinstance(entry, str) or "%" in entry:
+                raise ValueError("expected an unscoped IP address or CIDR")
+            networks.append(parse_target(str(ipaddress.ip_network(entry, strict=False))))
         except ValueError as exc:
             raise ConfigError(f"Allowlist entry {entry!r} is not an IP or CIDR") from exc
     return tuple(networks)
@@ -114,6 +124,21 @@ def _rate_limit(user_value) -> dict:
     _number(merged["PerSecond"], "UdpRateLimit.PerSecond", 1, integer=True)
     _number(merged["Burst"], "UdpRateLimit.Burst", 1, integer=True)
     return merged
+
+
+def _country_filter(value) -> tuple:
+    """Two-letter country codes, as a list or a comma separated string ("ru, cn")."""
+    if isinstance(value, str):
+        value = [part for part in value.split(",") if part.strip()]
+    _require(isinstance(value, list), "CountryFilter must be a list of country codes such as [\"ru\", \"cn\"]")
+    codes = []
+    for entry in value:
+        code = entry.strip().lower() if isinstance(entry, str) else None
+        _require(code is not None and len(code) == 2 and code.isascii() and code.isalpha(),
+                 f"CountryFilter entry {entry!r} is not a two-letter country code")
+        if code not in codes:
+            codes.append(code)
+    return tuple(codes)
 
 
 def parse_config(user: dict) -> Config:
@@ -149,6 +174,7 @@ def parse_config(user: dict) -> Config:
         udp_rate_enabled=rate["Enabled"],
         udp_rate_per_second=rate["PerSecond"],
         udp_rate_burst=rate["Burst"],
+        country_filter=_country_filter(raw["CountryFilter"]),
         state_file=str(raw["StateFile"]),
         ban_log_file=str(raw["BanLogFile"]),
     )

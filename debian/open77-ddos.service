@@ -8,11 +8,14 @@ Type=simple
 Environment=OPEN77_DDOS_CONFIG=/etc/open77-ddos/config.json
 # journald is not a terminal: force the RS77 logo colours (read the log with journalctl -a).
 Environment=OPEN77_DDOS_COLOR=always
-ExecStart=/usr/bin/python3 /opt/ddos/antiflood.py
+ExecStart=/usr/bin/python3 -EsB /opt/ddos/antiflood.py
 Restart=on-failure
 RestartSec=2
 StateDirectory=open77-ddos
+StateDirectoryMode=0700
 LogsDirectory=open77-ddos
+LogsDirectoryMode=0700
+UMask=0077
 # Needed for iptables, ss -K and reading the conntrack table.
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW

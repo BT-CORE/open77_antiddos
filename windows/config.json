@@ -22,5 +22,6 @@
     "Enabled": true,
     "PerSecond": 2000,
     "Burst": 4000
-  }
+  },
+  "CountryFilter": ["cn", "id"]
 }
