@@ -1,0 +1,26 @@
+{
+  "TcpPorts": [
+    11779
+  ],
+  "UdpPorts": [
+    11778
+  ],
+  "WindowSeconds": 5,
+  "MaxTcpFlows": 100,
+  "MaxSynRecv": 50,
+  "MaxUdpFlows": 20,
+  "PollIntervalSeconds": 1,
+  "EnableFirewallBlock": true,
+  "BanBaseSeconds": 60,
+  "BanMaxSeconds": 86400,
+  "StrikeResetSeconds": 86400,
+  "Allowlist": [
+    "127.0.0.0/8",
+    "::1/128"
+  ],
+  "UdpRateLimit": {
+    "Enabled": true,
+    "PerSecond": 2000,
+    "Burst": 4000
+  }
+}

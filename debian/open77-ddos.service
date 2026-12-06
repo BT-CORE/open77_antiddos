@@ -1,0 +1,25 @@
+[Unit]
+Description=Open77 anti-DDoS guard (escalating temporary IP bans)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=OPEN77_DDOS_CONFIG=/etc/open77-ddos/config.json
+# journald is not a terminal: force the RS77 logo colours (read the log with journalctl -a).
+Environment=OPEN77_DDOS_COLOR=always
+ExecStart=/usr/bin/python3 /opt/ddos/antiflood.py
+Restart=on-failure
+RestartSec=2
+StateDirectory=open77-ddos
+LogsDirectory=open77-ddos
+# Needed for iptables, ss -K and reading the conntrack table.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
