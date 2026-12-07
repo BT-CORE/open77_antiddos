@@ -44,8 +44,11 @@ command -v python3 >/dev/null || apt-get install -y -qq python3
 command -v iptables >/dev/null || apt-get install -y -qq iptables
 command -v ss >/dev/null || apt-get install -y -qq iproute2
 
-# UDP flow counting reads /proc/net/nf_conntrack, which only exists once the module is loaded.
-modprobe nf_conntrack 2>/dev/null || echo "warning: nf_conntrack unavailable, UDP flow counting disabled" >&2
+# UDP flow counting uses procfs first and the conntrack command when procfs is unavailable.
+modprobe nf_conntrack 2>/dev/null || echo "warning: could not load nf_conntrack" >&2
+if [ ! -r /proc/net/nf_conntrack ] && ! command -v conntrack >/dev/null; then
+  apt-get install -y -qq conntrack || echo "warning: could not install conntrack; UDP flow counting may be unavailable" >&2
+fi
 echo nf_conntrack > /etc/modules-load.d/open77-ddos.conf
 
 install -d -o root -g root -m 0755 "$APP_DIR" /etc/open77-ddos

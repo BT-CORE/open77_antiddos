@@ -1,8 +1,10 @@
 """Linux readers for the kernel connection tables (/proc and conntrack)."""
 
 import ipaddress
+import shutil
 import socket
 import struct
+import subprocess
 from dataclasses import dataclass
 from typing import Iterator, Optional
 
@@ -10,6 +12,7 @@ TCP_ESTABLISHED = "ESTABLISHED"
 TCP_SYN_RECV = "SYN_RECV"
 _STATES = {"01": TCP_ESTABLISHED, "03": TCP_SYN_RECV}
 CONNTRACK_PATH = "/proc/net/nf_conntrack"
+CONNTRACK_TIMEOUT_SECONDS = 1
 
 
 @dataclass(frozen=True)
@@ -90,9 +93,30 @@ def parse_conntrack_udp(text: str, ports: frozenset) -> Iterator[tuple]:
 
 
 def read_udp_flows(ports: frozenset) -> Optional[list]:
-    """Return UDP flows from conntrack, or None when conntrack is unavailable."""
+    """Prefer procfs and fall back to the read-only conntrack netlink interface."""
     try:
         with open(CONNTRACK_PATH, "r", encoding="utf-8") as handle:
             return list(parse_conntrack_udp(handle.read(), ports))
     except (FileNotFoundError, PermissionError):
+        return _read_udp_flows_cli(ports)
+
+
+def _read_udp_flows_cli(ports: frozenset) -> Optional[list]:
+    tool = shutil.which("conntrack")
+    if tool is None:
         return None
+    arguments = [tool, "-L", "-p", "udp", "-o", "extended"]
+    if len(ports) == 1:
+        arguments += ["--dport", str(next(iter(ports)))]
+    flows = []
+    for family in ("ipv4", "ipv6"):
+        try:
+            result = subprocess.run(arguments + ["-f", family], stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace",
+                                    timeout=CONNTRACK_TIMEOUT_SECONDS, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if result.returncode:
+            return None  # An incomplete snapshot would make surviving flows appear new.
+        flows.extend(parse_conntrack_udp(result.stdout, ports))
+    return flows

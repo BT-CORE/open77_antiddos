@@ -54,7 +54,7 @@ class Guard:
         self._tcp_ports = frozenset(config.tcp_ports)
         self._geo = geo or None  # an empty filter means no country filtering
         self._udp_enabled = bool(config.udp_ports) and config.max_udp_flows > 0
-        self._udp_warned = False
+        self._udp_available = None
         # Flows seen at the previous scan: only NEW flows count, so entries that
         # linger in the kernel table during or after a ban never cause a re-ban.
         self._tcp_seen: set = set()
@@ -156,11 +156,14 @@ class Guard:
             return
         flows = self._read_udp_flows(self._udp_ports)
         if flows is None:
-            if not self._udp_warned:
-                LOG.warning("UDP flow counting unavailable on this host (no conntrack table); "
+            if self._udp_available is not False:
+                LOG.warning("UDP flow counting unavailable on this host (no readable conntrack snapshot); "
                             "only the kernel rate limit, if any, protects the UDP ports")
-                self._udp_warned = True
+                self._udp_available = False
             return
+        if self._udp_available is not True:
+            LOG.info("UDP flow counting active on ports %s", sorted(self._udp_ports))
+            self._udp_available = True
         current = set(flows)
         self._observe_new(self._udp, current - self._udp_seen, now)
         self._udp_seen = current

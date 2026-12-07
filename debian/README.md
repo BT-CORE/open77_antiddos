@@ -106,9 +106,9 @@ a small flood through. They are sized for up to 2000 players, several of them be
   friends on one box); `MaxUdpFlows` is 20 and the rate limit 2000/s, about 4 players with room
   to spare. Raise the kernel table size so a
   flood cannot fill it and drop real players: `sudo sysctl -w net.netfilter.nf_conntrack_max=524288`
-  (add it to `/etc/sysctl.d/` to keep it). Check that UDP is being counted: `wc -l
-  /proc/net/nf_conntrack` must show entries while players are connected; if it stays at 0,
-  conntrack is not tracking this traffic and the flow count cannot work.
+  (add it to `/etc/sysctl.d/` to keep it). With players connected, check for UDP entries
+  using `sudo conntrack -L -p udp --dport 11778 -o extended` or read `/proc/net/nf_conntrack`
+  if your kernel exposes it.
 - **Prove it before blocking:** run in dry run (`"EnableFirewallBlock": false`) for a few
   days, including a 23:59 restart. Any `DRY-RUN BAN` on a player's IP means the limits are
   too tight.
@@ -146,7 +146,8 @@ Tips:
 ### Troubleshooting
 
 - *The service does not start:* `journalctl -u open77-ddos -n 50`. Usually a typo in `config.json`.
-- *"UDP flow counting unavailable":* run `sudo modprobe nf_conntrack`, then restart the service.
+- *"UDP flow counting unavailable":* run `sudo modprobe nf_conntrack`. If the kernel
+  lacks `/proc/net/nf_conntrack`, install the `conntrack` package and restart the service.
 - *IPv6 clients are not protected:* `ip6tables` is missing, install `iptables`.
   Flood thresholds ban individual IPv6 addresses. The country filter may ban up to an IPv6 /32.
 
@@ -262,9 +263,9 @@ le redémarrage de 23:59.
   4 joueurs avec de la marge. Agrandis la table du noyau
   pour qu'un flood ne puisse pas la remplir et couper de vrais joueurs :
   `sudo sysctl -w net.netfilter.nf_conntrack_max=524288` (à mettre dans `/etc/sysctl.d/` pour
-  le garder). Vérifie que l'UDP est bien compté : `wc -l /proc/net/nf_conntrack` doit montrer
-  des lignes quand des joueurs sont connectés ; s'il reste à 0, conntrack ne suit pas ce trafic
-  et le comptage de flux ne peut pas fonctionner.
+  le garder). Pendant que des joueurs sont connectés, vérifie les entrées UDP avec
+  `sudo conntrack -L -p udp --dport 11778 -o extended` ou consulte `/proc/net/nf_conntrack`
+  si le noyau expose ce fichier.
 - **Prouve-le avant de bloquer :** tourne en mode à blanc (`"EnableFirewallBlock": false`)
   plusieurs jours, redémarrage de 23:59 compris. Tout `DRY-RUN BAN` sur l'IP d'un joueur
   signifie que les limites sont trop serrées.
@@ -302,6 +303,7 @@ Quelques conseils :
 ### Si ça ne marche pas
 
 - *Le service ne démarre pas :* `journalctl -u open77-ddos -n 50`. Le plus souvent, une faute dans `config.json`.
-- *« UDP flow counting unavailable » :* fais `sudo modprobe nf_conntrack`, puis redémarre le service.
+- *« UDP flow counting unavailable » :* lance `sudo modprobe nf_conntrack`. Si le noyau
+  n’expose pas `/proc/net/nf_conntrack`, installe le paquet `conntrack` et redémarre le service.
 - *Les clients IPv6 ne sont pas protégés :* `ip6tables` est absent, installe `iptables`.
   Les seuils de flood bloquent des adresses IPv6 individuelles. Le filtre pays peut bloquer jusqu’à un /32 IPv6.

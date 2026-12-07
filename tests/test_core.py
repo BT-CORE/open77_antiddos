@@ -1,14 +1,16 @@
 import json
 import os
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import _path  # noqa: F401
 from banner import WEBSITE, render_banner
 from banbook import BanBook, StateStore
 from config import ConfigError, parse_config
 from guard import Guard
-from net_linux import TcpRow, normalize_ip, parse_conntrack_udp, parse_proc_tcp
+from net_linux import TcpRow, normalize_ip, parse_conntrack_udp, parse_proc_tcp, read_udp_flows
 from tracker import FlowTracker
 
 TCP_HEADER = "  sl  local_address rem_address   st tx_queue rx_queue\n"
@@ -99,6 +101,26 @@ class ParsingTest(unittest.TestCase):
                 "ipv4     2 tcp      6 100 src=1.2.3.4 dst=5.6.7.8 sport=5000 dport=11778 use=2\n"
                 "ipv4     2 udp      17 25 src=9.9.9.9 dst=5.6.7.8 sport=1 dport=53 use=2\n")
         self.assertEqual(list(parse_conntrack_udp(text, frozenset({11778}))), [("1.2.3.4", 5000)])
+
+    def test_missing_procfs_uses_conntrack_for_both_ip_families(self):
+        samples = [
+            subprocess.CompletedProcess([], 0, "ipv4 2 udp 17 20 src=1.2.3.4 sport=5000 dport=11778\n"),
+            subprocess.CompletedProcess([], 0, "ipv6 10 udp 17 20 src=2001:4860::1 sport=6000 dport=11778\n"),
+        ]
+        with mock.patch("net_linux.open", side_effect=FileNotFoundError, create=True), \
+                mock.patch("net_linux.shutil.which", return_value="/usr/sbin/conntrack"), \
+                mock.patch("net_linux.subprocess.run", side_effect=samples) as run:
+            self.assertEqual(read_udp_flows(frozenset({11778})),
+                             [("1.2.3.4", 5000), ("2001:4860::1", 6000)])
+        self.assertEqual([call.args[0][-2:] for call in run.call_args_list], [["-f", "ipv4"], ["-f", "ipv6"]])
+        self.assertIn("--dport", run.call_args.args[0])
+
+    def test_failed_conntrack_command_is_not_an_empty_snapshot(self):
+        samples = [subprocess.CompletedProcess([], 0, ""), subprocess.CompletedProcess([], 1, "")]
+        with mock.patch("net_linux.open", side_effect=PermissionError, create=True), \
+                mock.patch("net_linux.shutil.which", return_value="/usr/sbin/conntrack"), \
+                mock.patch("net_linux.subprocess.run", side_effect=samples):
+            self.assertIsNone(read_udp_flows(frozenset({11778})))
 
     def test_normalize_ip(self):
         import ipaddress
