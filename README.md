@@ -5,6 +5,7 @@
 - [English](#english)
   - [Overview](#overview)
   - [What is counted](#what-is-counted)
+  - [Debian: UDP flow counting (conntrack)](#debian-udp-flow-counting-conntrack)
   - [Settings](#settings)
   - [Country filter](#country-filter)
   - [Rebuild](#rebuild)
@@ -12,6 +13,7 @@
 - [Français](#français)
   - [Présentation](#présentation)
   - [Ce qui est compté](#ce-qui-est-compté)
+  - [Debian : comptage des flux UDP (conntrack)](#debian--comptage-des-flux-udp-conntrack)
   - [Réglages](#réglages)
   - [Filtre par pays](#filtre-par-pays)
   - [Recompiler](#recompiler)
@@ -72,6 +74,36 @@ would only see the proxy address.
 Allowlisted networks (default: loopback) are never banned. Players behind one shared IP
 (company NAT, mobile CGNAT) count together: raise the limits if legitimate users get
 banned, and start with `EnableFirewallBlock: false` (dry run, decisions are only logged).
+
+## Debian: UDP flow counting (conntrack)
+
+UDP flow counting needs the kernel connection-tracking table. The guard reads `/proc/net/nf_conntrack` first, then falls back to the `conntrack` tool. `install.sh` loads the `nf_conntrack` module, makes it load at boot, and installs the `conntrack` package when the table is not readable. On most hosts you do nothing.
+
+Check it:
+
+```bash
+journalctl -u open77-ddos -n 30
+```
+
+- `UDP flow counting active on ports [11778]`: it works.
+- `UDP flow counting unavailable ... (no readable conntrack snapshot)`: follow the steps below.
+
+Manual setup:
+
+```bash
+sudo apt update && sudo apt install -y conntrack
+sudo modprobe nf_conntrack
+sudo conntrack -L -p udp | head          # must list flows, not an error
+sudo systemctl restart open77-ddos
+```
+
+With players online, `sudo conntrack -L -p udp --dport 11778` must show their flows.
+
+Notes:
+
+- `/proc/net/nf_conntrack` may not exist on recent kernels even when the module is loaded. The guard then uses `conntrack -L`, which is why the package is needed.
+- Without conntrack the guard keeps running. Only the kernel rate limit (`UdpRateLimit`) protects UDP, and IPs that open too many UDP flows are not banned.
+- Run the guard as root. Flows are read from the host's own table, so the game server and the guard must run on the same machine.
 
 ## Settings
 
@@ -189,6 +221,36 @@ Les réseaux de l'allowlist (par défaut : loopback) ne sont jamais bannis. Des 
 une même IP (NAT d'entreprise, CGNAT mobile) comptent ensemble : monte les limites si des
 joueurs légitimes sont bannis, et commence avec `EnableFirewallBlock: false` (simulation,
 les décisions sont seulement journalisées).
+
+## Debian : comptage des flux UDP (conntrack)
+
+Le comptage des flux UDP a besoin de la table de suivi de connexions du noyau. Le garde lit d'abord `/proc/net/nf_conntrack`, puis se rabat sur l'outil `conntrack`. `install.sh` charge le module `nf_conntrack`, le fait charger au démarrage et installe le paquet `conntrack` quand la table n'est pas lisible. Sur la plupart des machines, tu n'as rien à faire.
+
+Vérifie :
+
+```bash
+journalctl -u open77-ddos -n 30
+```
+
+- `UDP flow counting active on ports [11778]` : ça marche.
+- `UDP flow counting unavailable ... (no readable conntrack snapshot)` : suis les étapes ci-dessous.
+
+Installation manuelle :
+
+```bash
+sudo apt update && sudo apt install -y conntrack
+sudo modprobe nf_conntrack
+sudo conntrack -L -p udp | head          # doit lister des flux, pas une erreur
+sudo systemctl restart open77-ddos
+```
+
+Avec des joueurs en ligne, `sudo conntrack -L -p udp --dport 11778` doit afficher leurs flux.
+
+Remarques :
+
+- `/proc/net/nf_conntrack` peut ne pas exister sur un noyau récent, même avec le module chargé. Le garde utilise alors `conntrack -L`, d'où le paquet nécessaire.
+- Sans conntrack, le garde continue de tourner. Seule la limite noyau (`UdpRateLimit`) protège l'UDP, et les IP qui ouvrent trop de flux UDP ne sont pas bannies.
+- Lance le garde en root. Les flux sont lus dans la table de la machine, donc le serveur de jeu et le garde doivent tourner sur la même machine.
 
 ## Réglages
 
